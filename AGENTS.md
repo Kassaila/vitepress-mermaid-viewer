@@ -4,59 +4,85 @@ This file provides guidance to AI agents when working with code in this reposito
 
 ## Project
 
-Mermaid diagrams for VitePress with interactive zoom, pan, and fullscreen viewing. Peer
-dependencies: `mermaid >=10`, `vitepress >=1.0.0`.
+pnpm monorepo of interactive Mermaid viewers (zoom, pan, fullscreen, SVG/PNG export, source copy).
+Three independently versioned packages, each depending on the next at runtime:
+
+| Package                    | Path                 | Peers                                                                            |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------- |
+| `vitepress-mermaid-viewer` | `packages/vitepress` | `mermaid ^11.16.1 \|\| ^12`, `vue ^3.5`, `vitepress ^1.6.4 \|\| ^2.0.0-alpha.17` |
+| `vue-mermaid-viewer`       | `packages/vue`       | `mermaid ^11.16.1 \|\| ^12`, `vue ^3.5`                                          |
+| `mermaid-viewer`           | `packages/viewer`    | `mermaid ^11.16.1 \|\| ^12` (optional)                                           |
+
+Consumers need Node 22.12+; the workspace itself uses Node 24 and pnpm 12. `docs/` is a private
+VitePress site that consumes the built packages; `packages/*/examples` are private consumer apps.
 
 ## Commands
 
+Run from the repository root (`pnpm --filter <name> run <script>` for one package):
+
 ```bash
-npm run build          # Build with tsdown (ESM + CJS + .d.ts)
-npm run build:dev      # Build with NODE_ENV=development (sourcemaps)
-npm run dev            # Build in watch mode
-npm run lint           # ESLint check
-npm run lint:fix       # ESLint auto-fix
-npm run format         # Prettier write
-npm run check:all      # format + lint + typecheck + test + build (full CI check)
-npm run check:types    # tsc --noEmit
-npm run test           # Vitest watch mode
-npm run test:run       # Vitest single run
-npm run test:coverage  # Vitest with coverage report
-npm run release:check  # check:all + npm pack --dry-run (pre-publish gate)
-npm run docs:dev       # VitePress dev server
-npm run docs:build     # Build documentation site
-npm run docs:preview   # Preview built docs
+pnpm run build           # Build all packages with tsdown
+pnpm run build:dev       # Build with NODE_ENV=development (sourcemaps, no minify)
+pnpm run dev             # Build in watch mode
+pnpm run lint            # ESLint check
+pnpm run lint:fix        # ESLint auto-fix
+pnpm run format          # Prettier write
+pnpm run check:types     # tsc / vue-tsc --noEmit per package
+pnpm run check:all       # format check + build + lint + types + tests
+pnpm run check:examples  # example apps: types, SSR imports, production build
+pnpm run test            # Vitest watch mode
+pnpm run test:run        # Vitest single run
+pnpm run test:coverage   # Vitest with coverage report
+pnpm run release:check   # check:all + SSR import check + packed tarball/browser consumers
+pnpm run changeset       # Record a release note (Changesets)
+pnpm run docs:dev        # VitePress dev server (build packages first)
+pnpm run docs:build      # Build documentation site
 ```
 
 Pre-commit hook runs `lint-staged` (eslint --fix + prettier on staged files). Commit messages are
-validated by commitlint with `@commitlint/config-conventional`.
+validated by commitlint with `@commitlint/config-conventional`. Release process: `RELEASING.md`.
 
 ## Architecture
 
-The plugin has three layers that work together:
+### `mermaid-viewer` (`packages/viewer`) — framework-independent DOM runtime
 
-1. **Markdown plugin** (`src/markdown-plugin.ts`) — markdown-it fence renderer override. Intercepts
-   ` ```mermaid ` blocks and emits `<Mermaid>` Vue component tags wrapped in `<Suspense>`. Also
-   recognizes `mmd` as an alias.
+- `viewer.ts` — `mountViewer(host, options)`: renders source into an owned `<figure>`, loading and
+  error states, stale-result rejection; `update` re-renders only on source or config content change.
+- `enhance-svg.ts` — `enhanceSvg(host, options)`: adds the viewer to an existing trusted SVG without
+  loading Mermaid.
+- `mermaid.ts` — lazy `import('mermaid')`, serialized `initialize`/`render` queue (Mermaid config is
+  global); exported as `mermaid-viewer/mermaid` → `registerExternalDiagrams`.
+- `trigger.ts` — click/keyboard trigger, one open dialog per document, focus restore.
+- `dialog.ts` — body-mounted native `<dialog>` with controls, copy, SVG/PNG export.
+- `viewport.ts` — zoom/pan: buttons, wheel (cursor-anchored), pinch, drag, keyboard.
+- `customization.ts` / `presentation.ts` — `--mv-*` CSS tokens and JS labels.
+- `helpers/` — SVG cloning with ID remapping, export, scroll lock, logger.
+- Events on the host: `mermaid-viewer:ready|error|open|close`.
 
-2. **Vite plugin** (`src/vite-plugin.ts`) — transforms the VitePress client app entry to register
-   the `<Mermaid>` component globally. Serves mermaid configuration via a virtual module
-   (`virtual:mermaid-config`).
+### `vue-mermaid-viewer` (`packages/vue`) — thin Vue adapter
 
-3. **Vue component** (`src/Mermaid.vue`) — renders diagrams client-side using mermaid's `render()`.
-   Watches dark/light theme via `MutationObserver` on `<html>` class. Click opens a `<dialog>`-based
-   fullscreen viewer with zoom (wheel, pinch, buttons) and pan (pointer drag). Supports per-page
-   theme override via `mermaidTheme` frontmatter.
+`MermaidViewer.vue` mounts `mountViewer` into an empty `.mv-host`, forwards props to `update`,
+re-emits DOM events as Vue events and exposes `open`/`close`/`reset`.
 
-**`withMermaid`** (`src/with-mermaid.ts`) is a convenience wrapper that composes all three layers
-plus the required `optimizeDeps` and module aliases into a single VitePress config call.
+### `vitepress-mermaid-viewer` (`packages/vitepress`) — VitePress integration
 
-**`src/mermaid.ts`** exposes `init(externalDiagrams)` — dynamically imports mermaid and registers
-external diagram definitions. Used by the Vue component to keep mermaid out of the initial bundle.
+1. **Markdown plugin** (`markdown-plugin.ts`) — fence override for ` ```mermaid ` / ` ```mmd `;
+   emits `<Mermaid>` with URL-encoded source inside `<ClientOnly><Suspense>`.
+2. **Vite plugin** (`vite-plugin.ts`) — injects global `<Mermaid>` registration into the VitePress
+   client entry and serves `virtual:mermaid-config`.
+3. **`Mermaid.vue`** — maps VitePress `isDark` and `mermaidTheme` frontmatter onto `MermaidViewer`.
+4. **`withMermaid`** (`with-mermaid.ts`) — composes the above plus Mermaid `optimizeDeps`/aliases.
+5. `styles/vitepress.css` — maps `--mv-*` tokens to `--vp-c-*` variables.
 
-Entry point: `src/index.ts` — exports `withMermaid`, `MermaidMarkdown`, `MermaidPlugin`.
+Public entry: `src/index.ts` — `withMermaid`, `MermaidMarkdown`, `MermaidPlugin`. Ships ESM + CJS;
+the other packages are ESM only.
 
 ## Code Conventions
 
-- CSS uses VitePress CSS custom properties (`--vp-c-*`)
-- tsdown bundles with `.vue` files loaded via `unplugin-vue` and `.css` loaded via `@tsdown/css`
-- Tests use Vitest with happy-dom, located in `__tests__/`
+- Component CSS uses `--mv-*` tokens; VitePress variables appear only in `packages/vitepress`.
+- tsdown bundles `.vue` via `unplugin-vue` and `.css` via `@tsdown/css`; neighboring packages stay
+  external, only their CSS is bundled into adapter stylesheets.
+- Tests use Vitest with happy-dom, in each package's `__tests__/`.
+- Shared development versions live in the `catalog:` of `pnpm-workspace.yaml`; manifests reference
+  them as `"catalog:"`. Peer ranges stay literal in each package.
+- User-facing package changes need a changeset and a package-local `CHANGELOG.md` entry.
