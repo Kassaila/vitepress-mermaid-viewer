@@ -2,8 +2,9 @@
 
 Interactive Mermaid diagrams with fullscreen, zoom, pan, keyboard controls, source copy and SVG/PNG
 export. This package uses Vue and Mermaid without VitePress or a virtual configuration module. The
-supported peer ranges are Vue `^3.5.0` and Mermaid `^11.16.1 || ^12`. Consumers require Node 22.12+.
-The package ships ESM and self-contained CSS.
+supported peer ranges are Vue `^3.5.0` and Mermaid `^11.16.1 || ^12`; Mermaid is optional with
+[another render engine](#other-render-engines). Consumers require Node 22.12+. The package ships ESM
+and self-contained CSS.
 
 This is a thin adapter over `mermaid-viewer`: the DOM package owns rendering, fullscreen, viewport
 and export; Vue forwards props/events and manages lifecycle. Packages use independent versions and
@@ -78,9 +79,12 @@ replacement. `controls` selects actions: `{ copySource: false, svg: true, png: f
 
 - `source: string` — raw Mermaid source, without URL encoding.
 - `id?: string` — download filename identifier; render IDs are generated independently.
-- `config?: MermaidConfig` — replacement Mermaid configuration. Rendering is manual; `startOnLoad`
-  stays disabled. The standalone component defaults to Mermaid's strict security mode. An inline
-  object with unchanged content does not re-render the diagram, except to retry a failed render.
+- `renderer?: ViewerRenderer` — experimental; turns source into SVG instead of Mermaid. Keep the
+  reference stable: a new function re-renders.
+- `config?: MermaidConfig` — replacement Mermaid configuration, or the renderer's configuration.
+  Rendering is manual; `startOnLoad` stays disabled. The standalone component defaults to Mermaid's
+  strict security mode. An inline object with unchanged content does not re-render the diagram,
+  except to retry a failed render.
 - `appearance?: 'light' | 'dark'` — UI appearance, default `light`.
 - `customization?: ViewerCustomization` — CSS tokens and JS labels.
 - `controls?: ViewerControls` — action visibility; all enabled by default.
@@ -97,6 +101,32 @@ configuration. Temporary rendering DOM is removed after success or failure.
 Attributes and custom classes are forwarded to a stable outer `.mv-host`. The DOM runtime owns its
 child `.mv-diagram` figure. CSS selectors that previously assumed custom classes were on the figure
 should target `.custom-class .mv-diagram` instead. Vue never reconciles the runtime-owned subtree.
+
+## Other render engines
+
+Experimental. Pass a `renderer` that returns trusted inline SVG, such as [Pele](https://pele.run).
+Without Mermaid installed, import the component from `vue-mermaid-viewer/core`: it requires
+`renderer` and its JavaScript and declarations do not reference `mermaid`.
+
+```vue
+<script setup lang="ts">
+import { MermaidViewer } from 'vue-mermaid-viewer/core';
+import 'vue-mermaid-viewer/style.css';
+import { peleRenderer } from './pele-renderer';
+</script>
+
+<template>
+  <MermaidViewer source="flowchart LR; A-->B" :renderer="peleRenderer" />
+</template>
+```
+
+Both components are generic over the renderer's config type, so `config` is checked against it. Type
+template refs with the exported `ViewerHandle`. `mermaidRenderer` is exported from
+`vue-mermaid-viewer/mermaid`. See the
+[render engines guide](https://kassaila.github.io/vitepress-mermaid-viewer/guide/render-engines) for
+the renderer contract and theming through CSS variables.
+
+## External diagrams
 
 To register external diagram definitions, complete browser setup before mounting the application:
 

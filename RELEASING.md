@@ -29,8 +29,10 @@ The CI matrix runs both Node versions against Mermaid 11.16.1 and 12.0.0 with Vu
 Vue 3.5.46/VitePress 2.0.0-alpha.21. Workspace development versions come from the pnpm `catalog:` in
 `pnpm-workspace.yaml` (currently Mermaid 12.4.0); supported ranges and exact test/development
 versions are separate choices. Keep the Mermaid peer range identical in all three public packages.
-Mermaid remains an optional peer of the DOM package: SVG-only enhancement works without installing
-Mermaid or Vue. Source rendering requires Mermaid.
+Mermaid is an optional peer of all three packages: SVG-only enhancement and the experimental
+`renderer` option work without it, through the `mermaid-viewer/core` and `vue-mermaid-viewer/core`
+entries or VitePress `mermaid.renderer`. Mermaid rendering requires Mermaid. Pele and other engines
+are never package dependencies; the Pele example lives only in `packages/viewer/examples`.
 
 Core and Vue ship ESM. Their default export conditions also allow modern Node's synchronous
 `require(esm)` resolution. VitePress retains its ESM/CJS configuration entries and `./Mermaid`
@@ -40,9 +42,13 @@ JavaScript stays external across the dependency chain.
 
 Browser verification uses Playwright Chromium against production builds of the packed vanilla, Vue,
 hydrated Vue and VitePress consumers. It checks rendered SVGs, hydration errors, keyboard opening,
-zoom, SVG/PNG downloads and focus restoration. This is not an exhaustive diagram/browser matrix. The
-runtime requires native `dialog`, Pointer Events, SVG and canvas. Mermaid 12 additionally targets
-ES2024 and Safari 17.4+, according to its
+zoom, SVG/PNG downloads and focus restoration. A no-Mermaid scenario installs `core` vanilla and Vue
+consumers and a VitePress site with `mermaid.renderer` and a stub renderer, without Mermaid, under
+`--strict-peer-dependencies`. It type-checks vanilla and Vue with `skipLibCheck: false`, asserts
+that no Mermaid code reaches the bundles, and checks in the browser that page CSS variables reach
+the dialog copy and the exported SVG. This is not an exhaustive diagram/browser matrix. The runtime
+requires native `dialog`, Pointer Events, SVG and canvas. Mermaid 12 additionally targets ES2024 and
+Safari 17.4+, according to its
 [upstream requirements](https://mermaid.js.org/config/usage#supported-browsers-and-runtimes).
 WebKit/Safari is not part of the automated gate; upstream's support statement is not a local test
 result. External diagram plugins must independently support the chosen Mermaid version.

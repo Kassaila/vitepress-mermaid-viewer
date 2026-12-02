@@ -5,7 +5,8 @@ in TypeScript and browser DOM, with no framework dependency. This is the shared 
 `vue-mermaid-viewer` and `vitepress-mermaid-viewer`, with independent package versioning.
 
 Consumers require Node 22.12+. Source rendering supports Mermaid `^11.16.1 || ^12`; existing-SVG
-enhancement does not require Mermaid. The package ships ESM and self-contained CSS. See the
+enhancement and [other render engines](#other-render-engines) do not require Mermaid. The package
+ships ESM and self-contained CSS. See the
 [release and support guide](https://github.com/Kassaila/vitepress-mermaid-viewer/blob/main/RELEASING.md).
 
 ## Source rendering
@@ -63,7 +64,8 @@ apply without rendering or closing the dialog.
 | Option               | Default                  | Purpose                                                             |
 | -------------------- | ------------------------ | ------------------------------------------------------------------- |
 | `source`             | required for source mode | Raw Mermaid text                                                    |
-| `config`             | `{}`                     | Mermaid configuration; source mode only                             |
+| `config`             | `{}`                     | Renderer configuration (Mermaid config by default); source mode     |
+| `renderer`           | Mermaid                  | Experimental; turns source into SVG, see below                      |
 | `id`                 | `diagram`                | Download filename suffix, never a render ID                         |
 | `appearance`         | `light`                  | Viewer UI appearance, independent of Mermaid theme                  |
 | `customization`      | `{}`                     | CSS variables and JS labels                                         |
@@ -80,14 +82,49 @@ Install listeners before mounting. `open` before readiness is a no-op. Closing, 
 destroying are idempotent. Only one viewer dialog is open per document. Closing restores focus to a
 connected previous target and restores the previous body overflow style.
 
-Renders are serialized because Mermaid configuration is shared. Stale queued jobs are skipped;
-in-flight Mermaid work cannot be physically cancelled, but its late result cannot commit after an
-update or destroy. Its temporary staging subtree is removed when that work settles. A failed
-replacement retains the last successful SVG/source pair, so copying and exporting stay consistent.
-Source/config changes close fullscreen before rendering. Initial errors display source as text.
+Mermaid renders are serialized because Mermaid configuration is shared. Stale queued jobs are
+skipped; in-flight Mermaid work cannot be physically cancelled, but its late result cannot commit
+after an update or destroy. Its temporary staging subtree is removed when that work settles. A
+failed replacement retains the last successful SVG/source pair, so copying and exporting stay
+consistent. Source/config changes close fullscreen before rendering. Initial errors display source
+as text.
 
 The source API defaults to `securityLevel: 'strict'` and Mermaid theme `default`. UI appearance does
 not choose a diagram theme. Sandbox/iframe output is unsupported and produces a render error.
+
+## Other render engines
+
+Experimental. `renderer` replaces Mermaid with any function that returns trusted inline SVG, such as
+[Pele](https://pele.run). Without Mermaid installed, import `mermaid-viewer/core`: neither its
+JavaScript nor its declarations reference `mermaid`, and it requires `renderer` in `mountViewer` and
+every `update`.
+
+```ts
+import { mountViewer } from 'mermaid-viewer/core';
+import type { ViewerRenderer } from 'mermaid-viewer/core';
+import 'mermaid-viewer/style.css';
+import { render } from 'pele';
+import type { RenderOptions } from 'pele';
+
+let nextId = 0;
+const peleRenderer: ViewerRenderer<RenderOptions> = (source, { config }) => ({
+  svg: render(source, { ...config, idPrefix: `pele-${++nextId}-` }).svg,
+});
+
+mountViewer(host, {
+  source: 'flowchart LR; A-->B',
+  renderer: peleRenderer,
+  config: { padding: 16 },
+});
+```
+
+The renderer receives `(source, { config, document, isCurrent })` and returns
+`{ svg, bindFunctions? }`, `null` or a promise of either. Errors follow the render error path above;
+`null` and late results are discarded. A new function reference re-renders, so define it once. The
+main entry accepts the same option and falls back to Mermaid; `mermaidRenderer` is exported from
+`mermaid-viewer/mermaid`. CSS variables that the SVG uses without defining them, such as Pele's
+`--pele-*`, are copied from the page diagram to the dialog copy and its exports. See the
+[render engines guide](https://kassaila.github.io/vitepress-mermaid-viewer/guide/render-engines).
 
 ## Customization
 
@@ -111,6 +148,7 @@ registration happens automatically; a custom-element facade is a separate future
 ## Workspace example
 
 The private workspace at `packages/viewer/examples` demonstrates source rendering and existing-SVG
-enhancement. From the repository root, run `pnpm run build`, then `pnpm run example:vanilla`. Run
+enhancement; `pele.html` renders with Pele through both `renderer` and `enhanceSvg`. From the
+repository root, run `pnpm run build`, then `pnpm run example:vanilla`. Run
 `pnpm run check:examples` for consumer type checks, SSR imports and a production build. The example
 is excluded from the published package.

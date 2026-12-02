@@ -1,4 +1,5 @@
-import type { ExternalDiagramDefinition, MermaidConfig, RenderResult } from 'mermaid';
+import type { ExternalDiagramDefinition, MermaidConfig } from 'mermaid';
+import type { RenderContext, RenderOutput, ViewerRenderer } from './renderer';
 
 let queue: Promise<void> = Promise.resolve();
 let nextRenderId = 0;
@@ -37,14 +38,14 @@ export const registerExternalDiagrams = (diagrams: ExternalDiagramDefinition[]):
   });
 
 /**
- * @internal Serialized because Mermaid configuration is shared by all instances.
+ * The default renderer of `mermaid-viewer`. Serialized because Mermaid configuration is shared by
+ * all instances; renders with `securityLevel: 'strict'` and the `default` theme unless `config`
+ * overrides them.
  */
-export const render = (
+export const mermaidRenderer = ((
   source: string,
-  config: Readonly<MermaidConfig>,
-  isCurrent: () => boolean = () => true,
-  doc: Document = document,
-): Promise<RenderResult | null> =>
+  { config, document: doc, isCurrent }: RenderContext<MermaidConfig>,
+): Promise<RenderOutput | null> =>
   enqueue(async () => {
     if (!isCurrent()) return null;
 
@@ -75,8 +76,10 @@ export const render = (
         id = `mv-${++nextRenderId}`;
       } while (doc.getElementById(id) || doc.getElementById(`d${id}`));
 
-      return await mermaid.render(id, source, container);
+      const { svg, bindFunctions } = await mermaid.render(id, source, container);
+
+      return { svg, bindFunctions };
     } finally {
       container.remove();
     }
-  });
+  })) satisfies ViewerRenderer<MermaidConfig>;

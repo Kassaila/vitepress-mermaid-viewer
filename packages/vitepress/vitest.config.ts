@@ -10,6 +10,10 @@ export default defineConfig({
         import.meta.dirname,
         '__tests__/helpers/__mocks__/virtual-mermaid-config.ts',
       ),
+      'virtual:mermaid-renderer': resolve(
+        import.meta.dirname,
+        '__tests__/helpers/__mocks__/virtual-mermaid-renderer.ts',
+      ),
     },
   },
   test: {

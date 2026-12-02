@@ -20,3 +20,11 @@
 - PNG export uses the viewer background when it is opaque and contrasts with the diagram text,
   otherwise a background matching the diagram theme; unknown SVG dimensions report an `export`
   error.
+- Experimental `renderer` option: any function returning trusted inline SVG, synchronously or as a
+  promise, replaces Mermaid; its errors, stale results and `config` follow the Mermaid path. A new
+  renderer reference re-renders. Types `ViewerRenderer`, `RenderContext`, `RenderOutput` and
+  `RendererConfig`; `ViewerOptions` is generic over the config type.
+- Experimental `mermaid-viewer/core` entry without Mermaid in its JavaScript or declarations; its
+  `mountViewer` requires a `renderer`. `mermaidRenderer` is exported from `mermaid-viewer/mermaid`.
+- The fullscreen copy, SVG and PNG exports keep page CSS variables that the SVG uses without
+  defining them (Pele's `--pele-*` theme, for example).

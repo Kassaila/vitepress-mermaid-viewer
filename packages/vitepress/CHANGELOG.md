@@ -18,6 +18,10 @@
   SVG references. Opening a diagram closes the previous viewer in that document.
 - Render `mmd` fences through the same component as `mermaid`. Add isolated consumer and browser
   hydration checks for the extracted packages.
+- Experimental `mermaid.renderer`: a module path whose default export renders diagrams instead of
+  Mermaid, served through `virtual:mermaid-renderer`. Mermaid becomes an optional peer and is left
+  out of the build; Mermaid defaults, theme switching and Mermaid `optimizeDeps`/aliases apply only
+  without a custom renderer. Renderer types are re-exported.
 
 ### Patch Changes
 

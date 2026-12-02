@@ -7,11 +7,11 @@ This file provides guidance to AI agents when working with code in this reposito
 pnpm monorepo of interactive Mermaid viewers (zoom, pan, fullscreen, SVG/PNG export, source copy).
 Three independently versioned packages, each depending on the next at runtime:
 
-| Package                    | Path                 | Peers                                                                            |
-| -------------------------- | -------------------- | -------------------------------------------------------------------------------- |
-| `vitepress-mermaid-viewer` | `packages/vitepress` | `mermaid ^11.16.1 \|\| ^12`, `vue ^3.5`, `vitepress ^1.6.4 \|\| ^2.0.0-alpha.17` |
-| `vue-mermaid-viewer`       | `packages/vue`       | `mermaid ^11.16.1 \|\| ^12`, `vue ^3.5`                                          |
-| `mermaid-viewer`           | `packages/viewer`    | `mermaid ^11.16.1 \|\| ^12` (optional)                                           |
+| Package                    | Path                 | Peers                                                                                       |
+| -------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `vitepress-mermaid-viewer` | `packages/vitepress` | `mermaid ^11.16.1 \|\| ^12` (optional), `vue ^3.5`, `vitepress ^1.6.4 \|\| ^2.0.0-alpha.17` |
+| `vue-mermaid-viewer`       | `packages/vue`       | `mermaid ^11.16.1 \|\| ^12` (optional), `vue ^3.5`                                          |
+| `mermaid-viewer`           | `packages/viewer`    | `mermaid ^11.16.1 \|\| ^12` (optional)                                                      |
 
 Consumers need Node 22.12+; the workspace itself uses Node 24 and pnpm 12. `docs/` is a private
 VitePress site that consumes the built packages; `packages/*/examples` are private consumer apps.
@@ -46,31 +46,38 @@ validated by commitlint with `@commitlint/config-conventional`. Release process:
 
 ### `mermaid-viewer` (`packages/viewer`) — framework-independent DOM runtime
 
-- `viewer.ts` — `mountViewer(host, options)`: renders source into an owned `<figure>`, loading and
-  error states, stale-result rejection; `update` re-renders only on source or config content change.
+- `viewer.ts` — `mountWithRenderer(host, options, defaultRenderer)`: renders source into an owned
+  `<figure>`, loading and error states, stale-result rejection; `update` re-renders only on source,
+  renderer or config content change. Entries wrap it: `index.ts` (Mermaid default, `mountViewer`)
+  and `core.ts` (`mermaid-viewer/core`, renderer required, no `mermaid` in JS or `.d.ts`).
+- `renderer.ts` — experimental `ViewerRenderer` contract; must never import `mermaid`.
 - `enhance-svg.ts` — `enhanceSvg(host, options)`: adds the viewer to an existing trusted SVG without
   loading Mermaid.
-- `mermaid.ts` — lazy `import('mermaid')`, serialized `initialize`/`render` queue (Mermaid config is
-  global); exported as `mermaid-viewer/mermaid` → `registerExternalDiagrams`.
+- `mermaid.ts` — `mermaidRenderer`: lazy `import('mermaid')`, serialized `initialize`/`render` queue
+  (Mermaid config is global); exported as `mermaid-viewer/mermaid` with `registerExternalDiagrams`.
 - `trigger.ts` — click/keyboard trigger, one open dialog per document, focus restore.
 - `dialog.ts` — body-mounted native `<dialog>` with controls, copy, SVG/PNG export.
 - `viewport.ts` — zoom/pan: buttons, wheel (cursor-anchored), pinch, drag, keyboard.
 - `customization.ts` / `presentation.ts` — `--mv-*` CSS tokens and JS labels.
-- `helpers/` — SVG cloning with ID remapping, export, scroll lock, logger.
+- `helpers/` — SVG cloning with ID remapping and page CSS variable inlining, export, scroll lock,
+  logger.
 - Events on the host: `mermaid-viewer:ready|error|open|close`.
 
 ### `vue-mermaid-viewer` (`packages/vue`) — thin Vue adapter
 
-`MermaidViewer.vue` mounts `mountViewer` into an empty `.mv-host`, forwards props to `update`,
-re-emits DOM events as Vue events and exposes `open`/`close`/`reset`.
+`MermaidViewer.vue` (Mermaid entry) and `CoreMermaidViewer.vue` (`vue-mermaid-viewer/core`) are
+generic components sharing `use-viewer.ts`: mount into an empty `.mv-host`, forward props to
+`update`, re-emit DOM events as Vue events and expose `open`/`close`/`reset`.
 
 ### `vitepress-mermaid-viewer` (`packages/vitepress`) — VitePress integration
 
 1. **Markdown plugin** (`markdown-plugin.ts`) — fence override for ` ```mermaid ` / ` ```mmd `;
    emits `<Mermaid>` with URL-encoded source inside `<ClientOnly><Suspense>`.
 2. **Vite plugin** (`vite-plugin.ts`) — injects global `<Mermaid>` registration into the VitePress
-   client entry and serves `virtual:mermaid-config`.
-3. **`Mermaid.vue`** — maps VitePress `isDark` and `mermaidTheme` frontmatter onto `MermaidViewer`.
+   client entry and serves `virtual:mermaid-config` and `virtual:mermaid-renderer` (Mermaid via the
+   `./mermaid-renderer` entry, or the module from `mermaid.renderer`).
+3. **`Mermaid.vue`** — uses `vue-mermaid-viewer/core` with the virtual renderer; maps VitePress
+   `isDark` and `mermaidTheme` frontmatter onto the Mermaid config (not for a custom renderer).
 4. **`withMermaid`** (`with-mermaid.ts`) — composes the above plus Mermaid `optimizeDeps`/aliases.
 5. `styles/vitepress.css` — maps `--mv-*` tokens to `--vp-c-*` variables.
 

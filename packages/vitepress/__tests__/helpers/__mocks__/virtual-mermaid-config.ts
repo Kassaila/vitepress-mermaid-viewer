@@ -4,4 +4,5 @@ export default {
   externalDiagrams: [],
   download: true,
   downloadPng: true,
+  customRenderer: false,
 };

@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountViewer } from '../src/viewer';
+import { mountWithRenderer } from '../src/viewer';
+import type { ViewerRenderer } from '../src/renderer';
 import type { ViewerHandle, ViewerOptions } from '../src/types';
 import { flushPromises } from './helpers/setup';
 
-const { mockRender } = vi.hoisted(() => ({ mockRender: vi.fn() }));
-
-vi.mock('../src/mermaid', () => ({ render: mockRender }));
+/**
+ * Stands in for the entry's default renderer (Mermaid in `mermaid-viewer`).
+ */
+const mockRender = vi.fn<ViewerRenderer>();
+const mountViewer = (host: HTMLElement, options: ViewerOptions) =>
+  mountWithRenderer(host, options, mockRender);
 
 const A = 'graph TD; A-->B';
 const B = 'graph TD; C-->D';
@@ -53,7 +57,11 @@ describe('DOM viewer rendering', () => {
     mockRender.mockResolvedValueOnce({ svg: '<svg>diagram</svg>', bindFunctions });
     const { host, ready, figure } = await createViewer();
 
-    expect(mockRender).toHaveBeenCalledWith(A, {}, expect.any(Function), document);
+    expect(mockRender).toHaveBeenCalledWith(A, {
+      config: {},
+      document,
+      isCurrent: expect.any(Function),
+    });
     expect(bindFunctions).toHaveBeenCalledWith(figure);
     expect(ready.mock.calls[0][0].detail).toEqual({ source: A, svg: '<svg>diagram</svg>' });
     expect(ready.mock.calls[0][0]).toMatchObject({ bubbles: true, composed: true });
@@ -145,7 +153,7 @@ describe('DOM viewer rendering', () => {
         }),
     );
     const { host, handle, ready } = await createViewer();
-    const isCurrent = mockRender.mock.calls[0][2] as () => boolean;
+    const { isCurrent } = mockRender.mock.calls[0][1];
 
     handle.update({ source: B, config: { theme: 'forest' } });
     await flushPromises();
@@ -169,7 +177,7 @@ describe('DOM viewer rendering', () => {
     handle.update({ source: A, config: { theme: 'dark' } });
     await flushPromises();
     expect(mockRender).toHaveBeenCalledTimes(2);
-    expect(mockRender.mock.calls[1][1]).toEqual({ theme: 'dark' });
+    expect(mockRender.mock.calls[1][1].config).toEqual({ theme: 'dark' });
   });
 
   it('compares non-plain config values by identity', async () => {

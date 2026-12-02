@@ -49,6 +49,17 @@ describe('withMermaid', () => {
     expect(includes).toContain('mermaid > cytoscape');
   });
 
+  it('skips Mermaid dependency fixes with a custom renderer', () => {
+    const config = withMermaid({
+      mermaid: { renderer: './pele-renderer.ts' },
+      vite: { optimizeDeps: { include: ['existing-dep'] } },
+    });
+
+    expect(config.vite?.plugins).toHaveLength(1);
+    expect(config.vite?.optimizeDeps?.include).toEqual(['existing-dep']);
+    expect(config.vite?.resolve?.alias).toBeUndefined();
+  });
+
   it('preserves existing optimizeDeps includes', () => {
     const config = withMermaid({
       vite: { optimizeDeps: { include: ['existing-dep'] } },

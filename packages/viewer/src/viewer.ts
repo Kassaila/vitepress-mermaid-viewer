@@ -1,7 +1,6 @@
-import type { RenderResult } from 'mermaid';
-import { render } from './mermaid';
 import { emitViewerEvent } from './events';
 import { applyPresentation, getLabels } from './presentation';
+import type { RenderOutput, ViewerRenderer } from './renderer';
 import { createTrigger } from './trigger';
 import type { ViewerHandle, ViewerOptions } from './types';
 
@@ -43,20 +42,36 @@ const sameValue = (a: unknown, b: unknown, depth = 0): boolean => {
 /**
  * Framework templates often recreate equal config objects; only a content change requests a render.
  */
-const sameConfig = (a: ViewerOptions['config'], b: ViewerOptions['config']) =>
-  sameValue(a ?? EMPTY_CONFIG, b ?? EMPTY_CONFIG);
+const sameConfig = (a: unknown, b: unknown) => sameValue(a ?? EMPTY_CONFIG, b ?? EMPTY_CONFIG);
+
+const MISSING_RENDERER = 'mountViewer from mermaid-viewer/core requires a renderer';
 
 /**
  * The caller owns the empty host; this instance owns only its child figure and dialog.
+ * Entries wrap this with their default renderer: Mermaid in `mermaid-viewer`, none in `core`.
  */
-export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): ViewerHandle => {
+export const mountWithRenderer = <Config>(
+  host: HTMLElement,
+  initialOptions: ViewerOptions<Config>,
+  defaultRenderer?: ViewerRenderer<Config>,
+): ViewerHandle<ViewerOptions<Config>> => {
   if (host.childNodes.length) {
     throw new Error('mountViewer requires an empty, dedicated host');
   }
 
+  const getRenderer = ({ renderer }: ViewerOptions<Config>) => {
+    const resolved = renderer ?? defaultRenderer;
+
+    if (!resolved) throw new Error(MISSING_RENDERER);
+
+    return resolved;
+  };
+
+  getRenderer(initialOptions);
+
   const chart = host.ownerDocument.createElement('figure');
   let options = initialOptions;
-  let committed: (RenderResult & { source: string }) | null = null;
+  let committed: (RenderOutput & { source: string }) | null = null;
   let error: string | null = null;
   let pending = true;
   let disposed = false;
@@ -68,7 +83,12 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
 
   host.append(chart);
 
-  const trigger = createTrigger(chart, host, () => (pending ? null : committed), options);
+  const trigger = createTrigger(
+    chart,
+    host,
+    () => (pending || !committed ? null : { ...committed, element: chart.querySelector('svg') }),
+    options,
+  );
 
   const refreshUI = () => {
     const labels = getLabels(options);
@@ -118,7 +138,8 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
     const currentRevision = ++revision;
     const current = () => !disposed && revision === currentRevision;
     const { source } = options;
-    const config = options.config ?? EMPTY_CONFIG;
+    const config = (options.config ?? EMPTY_CONFIG) as Readonly<Config>;
+    const renderer = getRenderer(options);
     const height = committed ? chart.offsetHeight : 0;
 
     imageCleanup();
@@ -136,7 +157,11 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
     refreshUI();
 
     try {
-      const result = await render(source, config, current, host.ownerDocument);
+      const result = await renderer(source, {
+        config,
+        document: host.ownerDocument,
+        isCurrent: current,
+      });
 
       if (!result || !current()) return;
 
@@ -146,7 +171,7 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
 
       if (!template.content.querySelector('svg') || template.content.querySelector('iframe')) {
         throw new Error(
-          'Mermaid viewer requires inline SVG output; sandbox/iframe output is unsupported',
+          'The renderer must return inline SVG; sandbox/iframe output is unsupported',
         );
       }
 
@@ -211,12 +236,15 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
     update(nextOptions) {
       if (disposed) return;
 
+      const nextRenderer = getRenderer(nextOptions);
+
       /**
        * After a failed render, a replaced config object is a retry even with equal content.
        */
       const configReplaced = options.config !== nextOptions.config;
       const needsRender =
         options.source !== nextOptions.source ||
+        getRenderer(options) !== nextRenderer ||
         (configReplaced && (renderFailed || !sameConfig(options.config, nextOptions.config)));
 
       options = nextOptions;

@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV === 'development';
 
 export default defineConfig([
   {
-    entry: { index: 'src/index.ts' },
+    entry: { 'index': 'src/index.ts', 'mermaid-renderer': 'src/mermaid-renderer.ts' },
     format: ['esm', 'cjs'],
     dts: true,
     clean: true,
@@ -13,7 +13,7 @@ export default defineConfig([
     sourcemap: isDev,
     minify: !isDev,
     deps: {
-      neverBundle: ['vue', 'vitepress', 'mermaid', 'vue-mermaid-viewer'],
+      neverBundle: ['vue', 'vitepress', 'mermaid', /^vue-mermaid-viewer(?:\/mermaid)?$/],
     },
     platform: 'neutral',
   },
@@ -30,7 +30,8 @@ export default defineConfig([
         'vitepress',
         'mermaid',
         'virtual:mermaid-config',
-        /^vue-mermaid-viewer$/,
+        'virtual:mermaid-renderer',
+        /^vue-mermaid-viewer(?:\/core)?$/,
       ],
       alwaysBundle: ['vue-mermaid-viewer/style.css'],
     },

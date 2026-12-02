@@ -1,1 +1,1 @@
-export { registerExternalDiagrams } from 'mermaid-viewer/mermaid';
+export { mermaidRenderer, registerExternalDiagrams } from 'mermaid-viewer/mermaid';

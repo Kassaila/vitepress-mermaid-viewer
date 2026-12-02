@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMermaidMock } from './helpers/setup';
+import type { MermaidConfig } from 'mermaid';
 import type * as MermaidEngine from '../src/mermaid';
 
 let engine: typeof MermaidEngine;
+
+const render = (source: string, config: MermaidConfig = {}, isCurrent = () => true) =>
+  engine.mermaidRenderer(source, { config, document, isCurrent });
 let mock: ReturnType<typeof createMermaidMock>;
 
 beforeEach(async () => {
@@ -26,7 +30,7 @@ describe('Mermaid engine', () => {
   it('propagates registration failures and keeps the render queue usable', async () => {
     mock.default.registerExternalDiagrams!.mockRejectedValueOnce(new Error('registration failed'));
     await expect(engine.registerExternalDiagrams([])).rejects.toThrow('registration failed');
-    await expect(engine.render('graph TD; A-->B', {})).resolves.toMatchObject({
+    await expect(render('graph TD; A-->B', {})).resolves.toMatchObject({
       svg: expect.any(String),
     });
   });
@@ -41,7 +45,7 @@ describe('Mermaid engine', () => {
         return Promise.resolve({ svg: '<svg id="committed" />' });
       },
     );
-    await engine.render('graph TD; A-->B', { startOnLoad: true });
+    await render('graph TD; A-->B', { startOnLoad: true });
     expect(mock.default.initialize).toHaveBeenCalledWith(
       expect.objectContaining({
         startOnLoad: false,
@@ -55,9 +59,9 @@ describe('Mermaid engine', () => {
 
   it('cleans staging DOM after rejection and permits later renders', async () => {
     mock.default.render.mockRejectedValueOnce(new Error('invalid source'));
-    await expect(engine.render('invalid', {})).rejects.toThrow('invalid source');
+    await expect(render('invalid', {})).rejects.toThrow('invalid source');
     expect(document.querySelector('[data-mermaid-viewer-staging]')).toBeNull();
-    await expect(engine.render('graph TD; A-->B', {})).resolves.toBeDefined();
+    await expect(render('graph TD; A-->B', {})).resolves.toBeDefined();
   });
 
   it('serializes configuration and render across independent components', async () => {
@@ -69,8 +73,8 @@ describe('Mermaid engine', () => {
           finish = resolve;
         }),
     );
-    const first = engine.render('graph TD; A-->B', { theme: 'forest' });
-    const second = engine.render('graph TD; C-->D', { theme: 'dark' });
+    const first = render('graph TD; A-->B', { theme: 'forest' });
+    const second = render('graph TD; C-->D', { theme: 'dark' });
 
     await vi.waitFor(() => expect(mock.default.render).toHaveBeenCalledTimes(1));
     expect(mock.default.initialize).toHaveBeenCalledTimes(1);
@@ -84,7 +88,7 @@ describe('Mermaid engine', () => {
   });
 
   it('skips invalidated jobs before loading Mermaid or creating staging DOM', async () => {
-    await expect(engine.render('old source', {}, () => false)).resolves.toBeNull();
+    await expect(render('old source', {}, () => false)).resolves.toBeNull();
     expect(mock.default.initialize).not.toHaveBeenCalled();
     expect(mock.default.render).not.toHaveBeenCalled();
     expect(document.querySelector('[data-mermaid-viewer-staging]')).toBeNull();

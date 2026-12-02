@@ -1,5 +1,5 @@
-import type { MermaidConfig } from 'mermaid';
 import type { ViewerCustomization } from './customization';
+import type { RendererConfig, ViewerRenderer } from './renderer';
 
 export interface ViewerControls {
   copySource?: boolean;
@@ -21,18 +21,25 @@ export interface ViewerUIOptions {
   openOnDiagramClick?: boolean;
 }
 
-export interface ViewerOptions extends ViewerUIOptions {
+export interface ViewerOptions<Config = RendererConfig> extends ViewerUIOptions {
   source: string;
   /**
-   * Replace the object to request a new render. A replacement with equal plain-data content does
-   * not re-render unless the last render failed; deep mutations are not observed.
+   * Passed to the renderer. Replace the object to request a new render. A replacement with equal
+   * plain-data content does not re-render unless the last render failed; deep mutations are not
+   * observed.
    */
-  config?: Readonly<MermaidConfig>;
+  config?: Readonly<Config>;
+  /**
+   * Experimental. Turns source into SVG; defaults to Mermaid in the `mermaid-viewer` entry and is
+   * required in `mermaid-viewer/core`. Keep the reference stable: a new function re-renders.
+   */
+  renderer?: ViewerRenderer<Config>;
 }
 
 export interface SvgViewerOptions extends ViewerUIOptions {
   /**
-   * Trusted, existing Mermaid SVG. The viewer never modifies or removes this element.
+   * Trusted, existing SVG (Mermaid or any other engine). The viewer never modifies or removes
+   * this element.
    */
   svg: SVGSVGElement;
   source?: string;

@@ -36,6 +36,11 @@ export const withMermaid = <T>(config: UserConfig<T>): UserConfig<T> => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   config.vite.plugins.push(MermaidPlugin(config.mermaid) as any);
 
+  /**
+   * A custom renderer replaces Mermaid, so its dependency fixes would point at a missing package.
+   */
+  if (config.mermaid?.renderer) return config;
+
   if (!config.vite.optimizeDeps) {
     config.vite.optimizeDeps = {};
   }

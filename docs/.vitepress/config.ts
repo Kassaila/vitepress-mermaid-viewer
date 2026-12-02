@@ -270,6 +270,7 @@ export default withMermaid(
           items: [
             { text: 'Usage', link: '/guide/usage' },
             { text: 'Examples', link: '/guide/examples' },
+            { text: 'Render engines', link: '/guide/render-engines' },
           ],
         },
         {

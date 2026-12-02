@@ -19,3 +19,6 @@
 - Typed customization object for component CSS tokens and JS labels.
 - Reactive source/config updates, render queue, lifecycle cleanup and SSR-safe imports.
 - Ordinary Vue/Vite example and packaged-consumer checks.
+- Experimental `renderer` prop and `vue-mermaid-viewer/core` component without Mermaid; Mermaid is
+  an optional peer. Both components are generic over the renderer's config type. `mermaidRenderer`
+  is exported from `vue-mermaid-viewer/mermaid`.

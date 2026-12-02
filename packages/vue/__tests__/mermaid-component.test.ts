@@ -1,21 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import MermaidViewer from '../src/MermaidViewer.vue';
+import CoreMermaidViewer from '../src/CoreMermaidViewer.vue';
+import type { ViewerRenderer } from '../src/types';
 import { flushPromises } from './helpers/setup';
 
-const { mountViewer, handle } = vi.hoisted(() => ({
+const { mountViewer, mountCoreViewer, handle } = vi.hoisted(() => ({
   mountViewer: vi.fn(),
+  mountCoreViewer: vi.fn(),
   handle: { update: vi.fn(), open: vi.fn(), close: vi.fn(), reset: vi.fn(), destroy: vi.fn() },
 }));
 
 vi.mock('mermaid-viewer', () => ({
   mountViewer,
 }));
+vi.mock('mermaid-viewer/core', () => ({
+  mountViewer: mountCoreViewer,
+}));
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   vi.clearAllMocks();
   mountViewer.mockReturnValue(handle);
+  mountCoreViewer.mockReturnValue(handle);
 });
+
+const first: ViewerRenderer = () => ({ svg: '<svg>first</svg>' });
+const second: ViewerRenderer = () => ({ svg: '<svg>second</svg>' });
 
 describe('Vue lifecycle adapter', () => {
   it('hands an empty host and raw props to the DOM viewer while forwarding attributes', () => {
@@ -97,5 +107,38 @@ describe('Vue lifecycle adapter', () => {
     expect(handle.open).not.toHaveBeenCalled();
     expect(handle.close).not.toHaveBeenCalled();
     expect(handle.reset).not.toHaveBeenCalled();
+  });
+});
+
+describe('renderer prop', () => {
+  it('forwards a custom renderer and its replacement to the Mermaid entry', async () => {
+    const wrapper = mount(MermaidViewer, { props: { source: 'A', renderer: first } });
+
+    expect(mountViewer.mock.calls[0][1]).toMatchObject({ source: 'A', renderer: first });
+    expect(wrapper.attributes()).not.toHaveProperty('renderer');
+
+    await wrapper.setProps({ renderer: second });
+    expect(handle.update).toHaveBeenLastCalledWith(expect.objectContaining({ renderer: second }));
+  });
+
+  it('mounts the core component through mermaid-viewer/core only', async () => {
+    const wrapper = mount(CoreMermaidViewer, {
+      props: { source: 'A', config: { scale: 2 }, renderer: first },
+    });
+
+    expect(mountViewer).not.toHaveBeenCalled();
+    expect(mountCoreViewer.mock.calls[0][0]).toBe(wrapper.element);
+    expect(mountCoreViewer.mock.calls[0][1]).toMatchObject({
+      source: 'A',
+      config: { scale: 2 },
+      renderer: first,
+      openOnDiagramClick: true,
+    });
+
+    await wrapper.setProps({ renderer: second });
+    expect(handle.update).toHaveBeenLastCalledWith(expect.objectContaining({ renderer: second }));
+
+    wrapper.vm.open();
+    expect(handle.open).toHaveBeenCalledTimes(1);
   });
 });

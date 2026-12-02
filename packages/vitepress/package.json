@@ -24,6 +24,10 @@
       "import": "./dist/Mermaid.js",
       "require": "./dist/Mermaid.cjs"
     },
+    "./mermaid-renderer": {
+      "import": "./dist/mermaid-renderer.js",
+      "require": "./dist/mermaid-renderer.cjs"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [
@@ -58,6 +62,11 @@
     "mermaid": "^11.16.1 || ^12",
     "vitepress": "^1.6.4 || ^2.0.0-alpha.17",
     "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "mermaid": {
+      "optional": true
+    }
   },
   "dependencies": {
     "vue-mermaid-viewer": "workspace:^"

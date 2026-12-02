@@ -4,12 +4,13 @@ import { h, ref, Suspense } from 'vue';
 import { flushPromises } from './helpers/setup';
 import Mermaid from '../src/Mermaid.vue';
 import settings from './helpers/__mocks__/virtual-mermaid-config';
+import renderer from './helpers/__mocks__/virtual-mermaid-renderer';
 
 const frontmatter = ref<Record<string, unknown>>({});
 const isDark = ref(false);
 
 vi.mock('vitepress', () => ({ useData: () => ({ isDark, frontmatter }) }));
-vi.mock('vue-mermaid-viewer', async () => {
+vi.mock('vue-mermaid-viewer/core', async () => {
   const { defineComponent, h } = await import('vue');
 
   return {
@@ -22,6 +23,7 @@ vi.mock('vue-mermaid-viewer', async () => {
         appearance: { type: String, required: true },
         customization: { type: Object, default: undefined },
         controls: { type: Object, required: true },
+        renderer: { type: Function, required: true },
       },
       setup: () => () => h('div'),
     }),
@@ -60,6 +62,8 @@ describe('VitePress Mermaid adapter', () => {
     expect(child.props('id')).toBe('legacy-id');
     expect(child.attributes('class')).toContain('custom-diagram');
     expect(child.props('config')).toMatchObject({ securityLevel: 'loose', startOnLoad: false });
+    expect(child.props('config')).not.toHaveProperty('customRenderer');
+    expect(child.props('renderer')).toBe(renderer);
     wrapper.unmount();
   });
 
@@ -98,6 +102,24 @@ describe('VitePress Mermaid adapter', () => {
     expect(child.props('config')).not.toHaveProperty('download');
     delete customized.viewer;
     customized.download = true;
+
+    wrapper.unmount();
+  });
+
+  it('passes custom renderer config as is, without Mermaid themes', async () => {
+    const custom = settings as typeof settings & { customRenderer: boolean; look?: string };
+
+    custom.customRenderer = true;
+    frontmatter.value = { mermaidTheme: 'forest' };
+    isDark.value = true;
+    const wrapper = await mountMermaid();
+    const child = wrapper.findComponent({ name: 'StandaloneMermaidViewer' });
+
+    expect(child.props('config')).not.toHaveProperty('theme');
+    expect(child.props('config')).not.toHaveProperty('customRenderer');
+    expect(child.props('appearance')).toBe('dark');
+
+    custom.customRenderer = false;
 
     wrapper.unmount();
   });

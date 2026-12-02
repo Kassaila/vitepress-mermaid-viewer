@@ -13,6 +13,9 @@ description: Install and configure vitepress-mermaid-viewer — setup guide, API
 npm install vitepress-mermaid-viewer mermaid
 ```
 
+Mermaid is an optional peer. To render with another engine, such as Pele, see
+[Render engines](/guide/render-engines).
+
 ## Simple setup with wrapper
 
 Wrap your VitePress config — adds markdown plugin, Vite plugin, optimizeDeps, and module aliases
@@ -207,8 +210,14 @@ Markdown-it plugin. Intercepts ` ```mermaid ` fences and renders them as `<Merma
 Vite plugin. Injects `<Mermaid>` component globally and serves mermaid config via virtual module.
 
 Accepts [mermaid configuration](https://mermaid.js.org/config/schema-docs/config.html) object.
+Mermaid renders with `securityLevel: 'loose'` unless you set another value: site authors write the
+Markdown, and this level keeps HTML labels and `click` callbacks working. Set
+`securityLevel: 'strict'` for content you do not control.
 
 **Additional options:**
 
 - `download` — show Download SVG button in viewer (default: `true`)
 - `downloadPng` — show Download PNG button in viewer (default: `true`)
+- `viewer` — CSS tokens and labels, see [Customization](#customization)
+- `renderer` — experimental module path of a custom renderer, see
+  [Render engines](/guide/render-engines)
