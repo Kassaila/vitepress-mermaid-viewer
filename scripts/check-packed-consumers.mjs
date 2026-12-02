@@ -78,7 +78,7 @@ const run = (command, args, cwd) => {
   const display = args.includes('-e') ? '(public exports and SSR)' : args.join(' ');
 
   console.log(
-    `[packed:${dirname(cwd) === base ? cwd.slice(base.length + 1) : 'pack'}] ${command} ${display}`,
+    `[packed:${cwd.startsWith(base) ? cwd.slice(base.length + 1) : 'pack'}] ${command} ${display}`,
   );
   execFileSync(command, args, { cwd, stdio: 'inherit', env: environment });
 };
@@ -114,6 +114,211 @@ for (const name of ${JSON.stringify(names)}) {
 }
 `,
   );
+};
+
+/**
+ * Stub engine for the no-Mermaid consumers. Colors come from a page variable, so the browser check
+ * can prove that the dialog clone and its exports keep the page theme.
+ */
+const STUB_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" ' +
+  'style="--_fg:var(--stub-fg,#1f1f1f)" fill="var(--_fg)">' +
+  '<rect width="240" height="60" fill="var(--stub-bg,#fff)" stroke="var(--_fg)"/>' +
+  '<text x="12" y="36">LABEL</text></svg>';
+const stubRenderer = (typesFrom) => `import type { ViewerRenderer } from '${typesFrom}';
+
+const escape = (value: string) =>
+  value.replace(/[&<>"]/g, (char) => \`&#\${char.charCodeAt(0)};\`);
+
+export interface StubConfig {
+  label?: string;
+}
+
+export const stubRenderer: ViewerRenderer<StubConfig> = (source, { config }) => ({
+  svg: ${JSON.stringify(STUB_SVG)}.replace('LABEL', escape(config.label ?? source)),
+});
+
+export default stubRenderer;
+`;
+/**
+ * Mermaid code that must not reach a bundle built without Mermaid: the engine adapter, Mermaid
+ * itself, or Vite's stub for a missing optional peer.
+ */
+const MERMAID_CODE =
+  /mermaidViewerStaging|mermaidAPI|optional-peer-dep|import\(["'`]mermaid["'`]\)/;
+
+const assertNoMermaidCode = async (directory) => {
+  const files = execFileSync('find', [directory, '-name', '*.js'], { encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean);
+
+  assert.ok(files.length, `No JavaScript assets in ${directory}`);
+
+  for (const file of files)
+    assert.doesNotMatch(await readFile(file, 'utf8'), MERMAID_CODE, `Mermaid code in ${file}`);
+};
+
+const assertMermaidMissing = (cwd) =>
+  runNode(
+    cwd,
+    `import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+assert.throws(() => createRequire(import.meta.url).resolve('mermaid'), { code: 'MODULE_NOT_FOUND' });
+`,
+  );
+
+/**
+ * The experimental \`core\` entries and \`mermaid.renderer\` work without Mermaid installed: strict
+ * peer install, declarations without \`skipLibCheck\`, production builds without Mermaid code.
+ */
+const checkNoMermaidConsumers = async ({ workspace, overrides, runtime }) => {
+  const tsconfig = (include) => ({
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'ESNext',
+      moduleResolution: 'bundler',
+      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+      types: [],
+      strict: true,
+      skipLibCheck: false,
+      noEmit: true,
+    },
+    include,
+  });
+  const html = (title) =>
+    `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head>` +
+    '<body><div id="app" style="--stub-fg: rgb(1, 2, 3)"></div>' +
+    '<script type="module" src="/src/main.ts"></script></body></html>\n';
+
+  const vanilla = join(base, 'no-mermaid', 'vanilla');
+
+  await mkdir(join(vanilla, 'src'), { recursive: true });
+  await writeJson(join(vanilla, 'package.json'), {
+    name: 'packed-no-mermaid-vanilla',
+    private: true,
+    type: 'module',
+    dependencies: { 'mermaid-viewer': overrides['mermaid-viewer'] },
+    devDependencies: { typescript: catalog.typescript, vite: catalog.vite },
+  });
+  await writeJson(join(vanilla, 'pnpm-workspace.yaml'), workspace);
+  await writeJson(join(vanilla, 'tsconfig.json'), tsconfig(['src/**/*.ts']));
+  await writeFile(join(vanilla, 'index.html'), html('No Mermaid core'));
+  await writeFile(join(vanilla, 'src/stub-renderer.ts'), stubRenderer('mermaid-viewer/core'));
+  await writeFile(
+    join(vanilla, 'src/main.ts'),
+    `import { mountViewer } from 'mermaid-viewer/core';
+import type { ViewerHandle } from 'mermaid-viewer/core';
+import 'mermaid-viewer/style.css';
+import { stubRenderer } from './stub-renderer';
+
+mountViewer(document.querySelector<HTMLElement>('#app')!, {
+  source: 'stub',
+  config: { label: 'Packed core' },
+  renderer: stubRenderer,
+});
+
+export const typeOnly = (host: HTMLElement): ViewerHandle[] => [
+  // @ts-expect-error The core entry has no default renderer.
+  mountViewer(host, { source: 'stub' }),
+  // @ts-expect-error The renderer config type reaches \`config\`.
+  mountViewer(host, { source: 'stub', config: { label: 1 }, renderer: stubRenderer }),
+];
+`,
+  );
+  install(vanilla);
+  assertMermaidMissing(vanilla);
+  runBin(vanilla, 'typescript/bin/tsc', ['--noEmit']);
+  runBin(vanilla, 'vite/bin/vite.js', ['build']);
+  await assertNoMermaidCode(join(vanilla, 'dist'));
+
+  const vue = join(base, 'no-mermaid', 'vue');
+
+  await mkdir(join(vue, 'src'), { recursive: true });
+  await writeJson(join(vue, 'package.json'), {
+    name: 'packed-no-mermaid-vue',
+    private: true,
+    type: 'module',
+    dependencies: { 'vue': runtime.vue, 'vue-mermaid-viewer': overrides['vue-mermaid-viewer'] },
+    devDependencies: {
+      'typescript': catalog.typescript,
+      'unplugin-vue': catalog['unplugin-vue'],
+      'vite': catalog.vite,
+      'vue-tsc': catalog['vue-tsc'],
+    },
+  });
+  await writeJson(join(vue, 'pnpm-workspace.yaml'), workspace);
+  await writeJson(join(vue, 'tsconfig.json'), tsconfig(['src/**/*.ts', 'src/**/*.vue']));
+  await writeFile(join(vue, 'index.html'), html('No Mermaid Vue'));
+  await writeFile(
+    join(vue, 'vite.config.mjs'),
+    "import { defineConfig } from 'vite';\nimport Vue from 'unplugin-vue/vite';\n\nexport default defineConfig({ plugins: [Vue()] });\n",
+  );
+  await writeFile(join(vue, 'src/stub-renderer.ts'), stubRenderer('vue-mermaid-viewer/core'));
+  await writeFile(
+    join(vue, 'src/App.vue'),
+    `<script setup lang="ts">
+import { MermaidViewer } from 'vue-mermaid-viewer/core';
+import { stubRenderer } from './stub-renderer';
+</script>
+
+<template>
+  <MermaidViewer source="stub" :config="{ label: 'Packed Vue core' }" :renderer="stubRenderer" />
+</template>
+`,
+  );
+  await writeFile(
+    join(vue, 'src/main.ts'),
+    `import { createApp } from 'vue';
+import 'vue-mermaid-viewer/style.css';
+import App from './App.vue';
+
+createApp(App).mount('#app');
+`,
+  );
+  install(vue);
+  assertMermaidMissing(vue);
+  runBin(vue, 'vue-tsc/bin/vue-tsc.js', ['--noEmit']);
+  runBin(vue, 'vite/bin/vite.js', ['build']);
+  await assertNoMermaidCode(join(vue, 'dist'));
+
+  const vitepress = join(base, 'no-mermaid', 'vitepress');
+
+  await mkdir(join(vitepress, '.vitepress/theme'), { recursive: true });
+  await writeJson(join(vitepress, 'package.json'), {
+    name: 'packed-no-mermaid-vitepress',
+    private: true,
+    type: 'module',
+    dependencies: {
+      'vitepress': runtime.vitepress,
+      'vitepress-mermaid-viewer': overrides['vitepress-mermaid-viewer'],
+      'vue': runtime.vue,
+    },
+    devDependencies: runtime.vitepress.startsWith('1.') ? { 'search-insights': '^2.17.3' } : {},
+  });
+  await writeJson(join(vitepress, 'pnpm-workspace.yaml'), workspace);
+  await writeFile(
+    join(vitepress, '.vitepress/config.mts'),
+    `import { defineConfig } from 'vitepress';
+import { withMermaid } from 'vitepress-mermaid-viewer';
+export default withMermaid(defineConfig({ title: 'No Mermaid', mermaid: {
+  renderer: './stub-renderer.ts', label: 'Packed VitePress',
+} as never }));
+`,
+  );
+  await writeFile(
+    join(vitepress, '.vitepress/theme/index.ts'),
+    "import DefaultTheme from 'vitepress/theme';\nimport './custom.css';\n\nexport default DefaultTheme;\n",
+  );
+  await writeFile(
+    join(vitepress, '.vitepress/theme/custom.css'),
+    '.mv-host { --stub-fg: rgb(1, 2, 3); }\n',
+  );
+  await writeFile(join(vitepress, 'stub-renderer.ts'), stubRenderer('vitepress-mermaid-viewer'));
+  await writeFile(join(vitepress, 'index.md'), '# No Mermaid\n\n```mermaid\nstub source\n```\n');
+  install(vitepress);
+  assertMermaidMissing(vitepress);
+  runBin(vitepress, 'vitepress/bin/vitepress.js', ['build', '.']);
+  await assertNoMermaidCode(join(vitepress, '.vitepress/dist'));
 };
 
 let succeeded = false;
@@ -388,6 +593,7 @@ assert.equal(typeof globalThis.document, 'undefined');
 `,
   );
 
+  await checkNoMermaidConsumers({ workspace, overrides, runtime });
   await checkConsumerBrowser(base);
   succeeded = true;
 

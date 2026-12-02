@@ -14,6 +14,11 @@ const contentTypes = {
   '.woff2': 'font/woff2',
 };
 
+/**
+ * Page color of the stub SVG; CSS minifiers may shorten it to hex.
+ */
+const STUB_COLOR = /rgb\(1, 2, 3\)|#010203/;
+
 const serve = async (directory) => {
   const server = createServer(async (request, response) => {
     try {
@@ -51,6 +56,18 @@ export const checkConsumerBrowser = async (base) => {
       { role: 'vue', directory: 'dist', path: '/', diagrams: 1 },
       { role: 'vue', directory: 'dist', path: '/hydrate.html', diagrams: 1 },
       { role: 'vitepress', directory: '.vitepress/dist', path: '/', diagrams: 2 },
+      /**
+       * Stub renderer without Mermaid; its SVG takes colors from a page variable.
+       */
+      { role: 'no-mermaid/vanilla', directory: 'dist', path: '/', diagrams: 1, themed: true },
+      { role: 'no-mermaid/vue', directory: 'dist', path: '/', diagrams: 1, themed: true },
+      {
+        role: 'no-mermaid/vitepress',
+        directory: '.vitepress/dist',
+        path: '/',
+        diagrams: 1,
+        themed: true,
+      },
     ]) {
       const { server, url } = await serve(join(base, fixture.role, fixture.directory));
       const context = await browser.newContext({ acceptDownloads: true });
@@ -77,6 +94,17 @@ export const checkConsumerBrowser = async (base) => {
 
         await dialog.waitFor({ state: 'visible' });
         assert.equal(await dialog.locator('svg').count(), 1);
+
+        if (fixture.themed) {
+          assert.match(
+            await dialog
+              .locator('svg')
+              .evaluate((svg) => svg.style.getPropertyValue('--stub-fg').trim()),
+            STUB_COLOR,
+            'Page CSS variables reach the body-mounted clone',
+          );
+        }
+
         assert.equal(await dialog.getByRole('button').count(), 7);
         const before = await dialog.locator('output').textContent();
 
@@ -89,6 +117,9 @@ export const checkConsumerBrowser = async (base) => {
 
         assert.match(svg.suggestedFilename(), /\.svg$/);
         assert.equal(await svg.failure(), null);
+
+        if (fixture.themed) assert.match(await readFile(await svg.path(), 'utf8'), STUB_COLOR);
+
         const [png] = await Promise.all([
           page.waitForEvent('download'),
           dialog.getByRole('button', { name: 'Download PNG', exact: true }).click(),
