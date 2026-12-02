@@ -1,4 +1,5 @@
 import { cloneMermaidSvg, getSvgSource } from './helpers/svg';
+import { pickPngBackground } from './helpers/color';
 import { downloadFilePng, downloadFileSvg } from './helpers/export';
 import { lockBodyScroll } from './helpers/scroll-lock';
 import { applyPresentation, getLabels } from './presentation';
@@ -103,11 +104,16 @@ export const createDialog = (
     pngExporting = true;
 
     try {
-      cancelPng = downloadFilePng(getSvgSource(content), options.id || 'diagram', (cause) => {
-        pngExporting = false;
+      cancelPng = downloadFilePng(
+        getSvgSource(content),
+        options.id || 'diagram',
+        (cause) => {
+          pngExporting = false;
 
-        if (cause) reportExportError(cause);
-      });
+          if (cause) reportExportError(cause);
+        },
+        pickPngBackground(doc, dialog, content.querySelector('svg')),
+      );
     } catch (cause) {
       pngExporting = false;
 

@@ -79,7 +79,8 @@ replacement. `controls` selects actions: `{ copySource: false, svg: true, png: f
 - `source: string` — raw Mermaid source, without URL encoding.
 - `id?: string` — download filename identifier; render IDs are generated independently.
 - `config?: MermaidConfig` — replacement Mermaid configuration. Rendering is manual; `startOnLoad`
-  stays disabled. The standalone component defaults to Mermaid's strict security mode.
+  stays disabled. The standalone component defaults to Mermaid's strict security mode. An inline
+  object with unchanged content does not re-render the diagram, except to retry a failed render.
 - `appearance?: 'light' | 'dark'` — UI appearance, default `light`.
 - `customization?: ViewerCustomization` — CSS tokens and JS labels.
 - `controls?: ViewerControls` — action visibility; all enabled by default.

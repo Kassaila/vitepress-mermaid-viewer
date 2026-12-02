@@ -23,6 +23,10 @@
 
 - Carry forward the Mermaid development prebundling and Vue 3.5.44 SSR fixes from VitePress 0.5.2;
   keep all three viewer packages in VitePress's SSR bundle.
+- Fail the build with a clear error when the VitePress client entry has no `app.component()` call,
+  instead of injecting the `<Mermaid>` registration in the wrong place.
+- Dark-theme PNG exports keep the viewer background instead of white; light diagrams on a dark site
+  still export on white.
 
 ## [0.5.2] - 2026-10-21
 

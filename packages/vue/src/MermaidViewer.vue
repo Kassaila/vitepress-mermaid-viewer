@@ -27,7 +27,8 @@ defineExpose({
 });
 
 /**
- * Core compares source/config identities; UI-only changes do not request a diagram render.
+ * Core re-renders on source or config content changes (or a new config after a failed render);
+ * UI-only changes do not request a diagram render.
  */
 const stopWatching = watch(
   () => ({ ...props }),

@@ -14,3 +14,9 @@
 - Source rendering and existing-SVG enhancement with update/open/close/reset/destroy APIs.
 - Shared Mermaid queue, dialog, viewport, SVG/PNG export, customization and DOM events.
 - Stale-job skipping, per-document dialog coordination and complete local SVG clone ID remapping.
+- `update` re-renders only when config content changes, so equal inline config objects keep the
+  diagram and open dialog. Non-plain values (functions, RegExp) compare by identity, and a new
+  config object after a failed render retries.
+- PNG export uses the viewer background when it is opaque and contrasts with the diagram text,
+  otherwise a background matching the diagram theme; unknown SVG dimensions report an `export`
+  error.

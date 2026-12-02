@@ -55,8 +55,10 @@ links remain available. This API is not an SVG sanitizer.
 ## Options and events
 
 `update` takes the complete next options object. Omitted optional fields reset to defaults.
-Source/config replacements request rendering; replace config objects rather than mutate them.
-UI-only updates apply without rendering or closing the dialog.
+Source/config replacements request rendering; replace config objects rather than mutate them. A
+replacement config with equal plain-data content does not re-render; functions and other non-plain
+values compare by identity. After a failed render, any new config object retries. UI-only updates
+apply without rendering or closing the dialog.
 
 | Option               | Default                  | Purpose                                                             |
 | -------------------- | ------------------------ | ------------------------------------------------------------------- |

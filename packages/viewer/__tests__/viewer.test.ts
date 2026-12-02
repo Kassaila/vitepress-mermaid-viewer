@@ -156,6 +156,56 @@ describe('DOM viewer rendering', () => {
     expect(ready).toHaveBeenCalledTimes(1);
   });
 
+  it('re-renders only when replacement config content changes', async () => {
+    const { handle, close } = await createViewer({ config: { theme: 'forest' } });
+
+    handle.open();
+    handle.update({ source: A, config: { theme: 'forest' } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(dialog()).not.toBeNull();
+    expect(close).not.toHaveBeenCalled();
+
+    handle.update({ source: A, config: { theme: 'dark' } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender.mock.calls[1][1]).toEqual({ theme: 'dark' });
+  });
+
+  it('compares non-plain config values by identity', async () => {
+    const config = { dompurifyConfig: { ALLOWED_URI_REGEXP: /^https:/ } };
+    const { handle } = await createViewer({ config });
+
+    handle.update({ source: A, config: { dompurifyConfig: config.dompurifyConfig } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    handle.update({ source: A, config: { dompurifyConfig: { ALLOWED_URI_REGEXP: /^data:/ } } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed render when an equal config object is passed', async () => {
+    mockRender.mockRejectedValueOnce(new Error('chunk failed'));
+    const config = { theme: 'forest' } as const;
+    const { figure, handle } = await createViewer({ config });
+
+    expect(figure.getAttribute('role')).toBe('alert');
+
+    handle.update({ source: A, config, appearance: 'dark' });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    handle.update({ source: A, config: { theme: 'forest' } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(figure.querySelector('svg')?.textContent).toBe('rendered');
+
+    handle.update({ source: A, config: { theme: 'forest' } });
+    await flushPromises();
+    expect(mockRender).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the last successful SVG/source together after a replacement fails', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     const { host, handle, error, close } = await createViewer();

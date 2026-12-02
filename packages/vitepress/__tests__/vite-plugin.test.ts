@@ -90,6 +90,15 @@ describe('MermaidPlugin', () => {
       expect(result!.code).toContain("import 'vitepress-mermaid-viewer/style.css';");
       expect(result!.code).toContain("import Mermaid from 'vitepress-mermaid-viewer/Mermaid';");
       expect(result!.code).toContain('app.component("Mermaid", Mermaid);');
+      expect(result!.code.split('\n').indexOf('  app.component("Mermaid", Mermaid);')).toBe(4);
+    });
+
+    it('fails loudly when the VitePress entry has no component registration', () => {
+      const plugin = createPlugin();
+
+      expect(() => plugin.transform('export const x = 1;', VITEPRESS_ENTRY_ID)).toThrow(
+        /no app\.component\(\) call found/,
+      );
     });
 
     it('returns undefined for non-VitePress files', () => {

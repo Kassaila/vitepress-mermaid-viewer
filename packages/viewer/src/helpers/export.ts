@@ -10,6 +10,7 @@ const REVOKE_DELAY_MS = 10_000;
 const MAX_CANVAS_SIDE = 4096;
 const PNG_SCALE = 2;
 const UNITLESS_PX_RE = /^[\d.]+(?:px)?$/;
+const DEFAULT_PNG_BACKGROUND = '#ffffff';
 
 /**
  * Download SVG source as an .svg file.
@@ -60,27 +61,22 @@ const parseSvgDimensions = (svgEl: SVGElement): { width: number; height: number 
 /**
  * Render SVG to canvas and download as a .png file.
  * Uses 2x scale for HiDPI sharpness, clamped to MAX_CANVAS_SIDE.
+ * The caller passes an opaque background that keeps the diagram readable; white by default.
  * Calls onDone() when finished (success or failure).
  */
 export const downloadFilePng = (
   svgSource: string,
   id: string,
   onDone: (cause?: unknown) => void,
+  background = DEFAULT_PNG_BACKGROUND,
 ): (() => void) => {
   const parser = new DOMParser();
   const doc = parser.parseFromString(svgSource, 'image/svg+xml');
   const svgEl = doc.querySelector('svg');
+  const dims = svgEl && parseSvgDimensions(svgEl);
 
-  if (!svgEl) {
-    onDone();
-
-    return () => {};
-  }
-
-  const dims = parseSvgDimensions(svgEl);
-
-  if (!dims) {
-    onDone();
+  if (!svgEl || !dims) {
+    onDone(new Error('Unable to determine SVG dimensions for PNG export'));
 
     return () => {};
   }
@@ -118,7 +114,7 @@ export const downloadFilePng = (
         throw new Error('Canvas 2D context is unavailable');
       }
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = background;
 
       ctx.fillRect(0, 0, canvasW, canvasH);
 

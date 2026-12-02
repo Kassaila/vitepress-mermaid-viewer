@@ -7,6 +7,45 @@ import type { ViewerHandle, ViewerOptions } from './types';
 
 const EMPTY_CONFIG = Object.freeze({});
 
+const MAX_CONFIG_DEPTH = 32;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (value === null || typeof value !== 'object') return false;
+
+  const proto = Object.getPrototypeOf(value);
+
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Structural equality for plain JSON-like data. Anything else (functions, RegExp, Map, class
+ * instances) is equal only by identity, so replacing it requests a render.
+ */
+const sameValue = (a: unknown, b: unknown, depth = 0): boolean => {
+  if (Object.is(a, b)) return true;
+
+  if (depth > MAX_CONFIG_DEPTH) return false;
+
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => sameValue(item, b[index], depth + 1));
+  }
+
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+
+  const keys = Object.keys(a);
+
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key], depth + 1))
+  );
+};
+
+/**
+ * Framework templates often recreate equal config objects; only a content change requests a render.
+ */
+const sameConfig = (a: ViewerOptions['config'], b: ViewerOptions['config']) =>
+  sameValue(a ?? EMPTY_CONFIG, b ?? EMPTY_CONFIG);
+
 /**
  * The caller owns the empty host; this instance owns only its child figure and dialog.
  */
@@ -21,6 +60,7 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
   let error: string | null = null;
   let pending = true;
   let disposed = false;
+  let renderFailed = false;
   let revision = 0;
   let imageCleanup = () => {};
 
@@ -114,6 +154,7 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
 
       committed = { ...result, source };
       pending = false;
+      renderFailed = false;
 
       chart.style.removeProperty('min-height');
       refreshUI();
@@ -151,6 +192,7 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
       if (!current()) return;
 
       pending = false;
+      renderFailed = true;
       error = committed ? null : cause instanceof Error ? cause.message : String(cause);
 
       chart.style.removeProperty('min-height');
@@ -169,8 +211,13 @@ export const mountViewer = (host: HTMLElement, initialOptions: ViewerOptions): V
     update(nextOptions) {
       if (disposed) return;
 
+      /**
+       * After a failed render, a replaced config object is a retry even with equal content.
+       */
+      const configReplaced = options.config !== nextOptions.config;
       const needsRender =
-        options.source !== nextOptions.source || options.config !== nextOptions.config;
+        options.source !== nextOptions.source ||
+        (configReplaced && (renderFailed || !sameConfig(options.config, nextOptions.config)));
 
       options = nextOptions;
 

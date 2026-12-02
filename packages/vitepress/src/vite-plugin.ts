@@ -44,15 +44,21 @@ export const MermaidPlugin = (inlineConfig?: MermaidPluginOptions): Plugin => {
 
     transform(code: string, id: string) {
       if (id.includes('vitepress/dist/client/app/index.js')) {
-        code =
-          `import 'vitepress-mermaid-viewer/style.css';\n` +
-          `import Mermaid from 'vitepress-mermaid-viewer/Mermaid';\n` +
-          code;
-
         const lines = code.split('\n');
         const componentLineIdx = lines.findIndex((line) => line.includes('app.component'));
 
+        if (componentLineIdx === -1) {
+          throw new Error(
+            '[vitepress-mermaid-viewer] Unable to register <Mermaid>: no app.component() call found ' +
+              'in the VitePress client entry. This VitePress version is unsupported.',
+          );
+        }
+
         lines.splice(componentLineIdx, 0, '  app.component("Mermaid", Mermaid);');
+        lines.unshift(
+          `import 'vitepress-mermaid-viewer/style.css';`,
+          `import Mermaid from 'vitepress-mermaid-viewer/Mermaid';`,
+        );
 
         return {
           code: lines.join('\n'),

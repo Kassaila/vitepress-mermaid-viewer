@@ -24,7 +24,8 @@ export interface ViewerUIOptions {
 export interface ViewerOptions extends ViewerUIOptions {
   source: string;
   /**
-   * Replace the object to request a new render; deep mutations are not observed.
+   * Replace the object to request a new render. A replacement with equal plain-data content does
+   * not re-render unless the last render failed; deep mutations are not observed.
    */
   config?: Readonly<MermaidConfig>;
 }
