@@ -326,6 +326,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
+      pele:
+        specifier: 1.13.0
+        version: 1.13.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -2730,6 +2733,10 @@ packages:
   path-scurry@2.0.2:
     resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
     engines: {node: 18 || 20 || >=22}
+
+  pele@1.13.0:
+    resolution: {integrity: sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw==}
+    engines: {node: '>=20'}
 
   perfect-debounce@2.1.0:
     resolution: {integrity: sha512-LjgdTytVFXeUgtHZr9WYViYSM/g8MkcTPYDlPa3cDqMirHjKiSZPYd6DoL7pK8AJQr+uWkQvCjHNdiMqsrJs+g==}
@@ -5582,6 +5589,8 @@ snapshots:
     dependencies:
       lru-cache: 11.5.4
       minipass: 7.1.3
+
+  pele@1.13.0: {}
 
   perfect-debounce@2.1.0: {}
 

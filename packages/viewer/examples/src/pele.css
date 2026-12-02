@@ -1,0 +1,37 @@
+/*
+ * Pele colors every element through --pele-* variables. Set them on the diagram container: the
+ * viewer copies the resolved values into its dialog and exports.
+ */
+.pele-demo {
+  --pele-bg: #ffffff;
+  --pele-fg: #202127;
+  --pele-muted: #67676c;
+  --pele-line: #3c3c43;
+  --pele-surface: #f6f6f7;
+  --pele-surface-alt: #ebebef;
+  --pele-border: #c2c2c4;
+  --pele-font: system-ui, sans-serif;
+}
+
+:root[data-theme='dark'] .pele-demo {
+  --pele-bg: #1b1b1f;
+  --pele-fg: #dfdfd6;
+  --pele-muted: #98989f;
+  --pele-line: #dfdfd6;
+  --pele-surface: #202127;
+  --pele-surface-alt: #2b2d35;
+  --pele-border: #3c3f44;
+}
+
+/*
+ * Bridge from viewer tokens: the figure carries --mv-* from `customization`.
+ */
+.pele-demo,
+.pele-demo .mv-root {
+  --pele-accent: var(--mv-accent, #a03592);
+  --pele-radius: calc(var(--mv-radius, 0.75rem) / 2);
+}
+
+:root[data-theme='dark'] .existing-diagram {
+  border-color: #3c3f44;
+}

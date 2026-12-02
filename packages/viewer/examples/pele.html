@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mermaid viewer — Pele renderer</title>
+  </head>
+
+  <body>
+    <main>
+      <p><a href="./">← Mermaid example</a></p>
+      <h1>Pele renderer (experimental)</h1>
+      <p>
+        <a href="https://pele.run">Pele</a>
+        renders Mermaid syntax to themeable SVG without loading Mermaid. This page imports
+        <code>mermaid-viewer/core</code>
+        only.
+      </p>
+      <label for="source">Diagram source</label>
+      <textarea id="source" rows="7">
+flowchart LR
+  A[Edit the source] --> B{Rendered by Pele}
+  B -->|renderer| C[Viewer owns the SVG]
+  B -->|enhanceSvg| D[Page owns the SVG]
+  click D "https://pele.run"</textarea>
+      <label>
+        <input id="dark" type="checkbox" />
+        Dark theme
+      </label>
+      <p id="status" role="status"></p>
+      <h2>
+        Option B:
+        <code>renderer</code>
+      </h2>
+      <div id="viewer" class="pele-demo"></div>
+      <h2>
+        Option A:
+        <code>enhanceSvg</code>
+      </h2>
+      <div id="existing" class="pele-demo existing-diagram"></div>
+    </main>
+    <script type="module" src="/src/pele.ts"></script>
+  </body>
+</html>
