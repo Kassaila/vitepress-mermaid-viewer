@@ -6,6 +6,7 @@ import type { SvgViewerOptions, ViewerHandle } from '../src/types';
 const instances: Array<ViewerHandle<SvgViewerOptions>> = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   instances.splice(0).forEach((instance) => instance.destroy());
   document.body.replaceChildren();
 });
@@ -27,6 +28,36 @@ const setup = () => {
 };
 
 describe('SVG enhancement', () => {
+  it('themes the dialog clone with CSS variables from the page SVG container', () => {
+    const host = document.createElement('div');
+
+    host.innerHTML = '<svg style="--_fg:var(--pele-fg, #1f1f1f)" fill="var(--_fg)"></svg>';
+
+    document.body.append(host);
+
+    const svg = host.querySelector('svg')!;
+    const getComputedStyle = window.getComputedStyle.bind(window);
+
+    /**
+     * happy-dom does not inherit custom properties; a browser resolves this from the host.
+     */
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+      element === svg
+        ? ({
+            getPropertyValue: (name: string) => (name === '--pele-fg' ? 'rgb(230, 230, 230)' : ''),
+          } as CSSStyleDeclaration)
+        : getComputedStyle(element),
+    );
+    instances.push(enhanceSvg(host, { svg }));
+
+    host.click();
+
+    const clone = document.querySelector<SVGSVGElement>('dialog svg')!;
+
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('rgb(230, 230, 230)');
+    expect(host.querySelector('svg')!.style.getPropertyValue('--pele-fg')).toBe('');
+  });
+
   it('keeps platform SVG intact and restores trigger attributes on destroy', () => {
     const { host, svg, instance } = setup();
     const original = svg.outerHTML;

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { cloneMermaidSvg, getSvgSource } from '../src/helpers/svg';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cloneMermaidSvg, getSvgSource, inlineExternalCssVariables } from '../src/helpers/svg';
 
 const createContainer = (innerHtml: string): HTMLElement => {
   const container = document.createElement('div');
@@ -58,5 +58,108 @@ describe('SVG clone references', () => {
       'https://example.com/#node',
     );
     expect(cloneMermaidSvg(original)).not.toBe(svg.outerHTML);
+  });
+});
+
+describe('inlineExternalCssVariables', () => {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /**
+   * happy-dom does not inherit custom properties, so the page values come from a stubbed
+   * computed style of the source SVG, as a browser would resolve them from its container
+   * (empty once the SVG is detached).
+   */
+  const setup = (svgHtml: string, pageVariables: Record<string, string>) => {
+    const container = document.createElement('div');
+    const parsed = new DOMParser().parseFromString(svgHtml, 'image/svg+xml').documentElement;
+    const source = document.importNode(parsed, true) as unknown as SVGSVGElement;
+
+    container.append(source);
+    document.body.append(container);
+
+    const clone = source.cloneNode(true) as SVGSVGElement;
+    const getComputedStyle = window.getComputedStyle.bind(window);
+
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+      element === source
+        ? ({
+            getPropertyValue: (name: string) =>
+              source.isConnected ? (pageVariables[name] ?? '') : '',
+          } as CSSStyleDeclaration)
+        : getComputedStyle(element),
+    );
+
+    return { source, clone };
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it('copies page variables referenced by the SVG into the clone root', () => {
+    const { source, clone } = setup(
+      `<svg xmlns="${SVG_NS}" style="--_fg:var(--pele-fg, #1f1f1f)" fill="var(--_fg)">
+        <style>.node { stroke: var(--pele-line) }</style><rect fill="var(--pele-bg)"/></svg>`,
+      { '--pele-fg': 'rgb(230, 230, 230)', '--pele-bg': 'rgb(20, 20, 20)', '--pele-line': 'red' },
+    );
+
+    inlineExternalCssVariables(clone, source);
+
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('rgb(230, 230, 230)');
+    expect(clone.style.getPropertyValue('--pele-bg')).toBe('rgb(20, 20, 20)');
+    expect(clone.style.getPropertyValue('--pele-line')).toBe('red');
+  });
+
+  it('keeps variables declared by the SVG itself', () => {
+    const { source, clone } = setup(
+      `<svg xmlns="${SVG_NS}" style="--_fg:var(--pele-fg, #1f1f1f)" fill="var(--_fg)"/>`,
+      { '--_fg': 'blue', '--pele-fg': 'green' },
+    );
+
+    inlineExternalCssVariables(clone, source);
+
+    expect(clone.style.getPropertyValue('--_fg')).toBe('var(--pele-fg, #1f1f1f)');
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('green');
+  });
+
+  it('follows later changes and drops values the page no longer provides', () => {
+    const variables: Record<string, string> = { '--pele-fg': 'green' };
+    const { source, clone } = setup(`<svg xmlns="${SVG_NS}" fill="var(--pele-fg)"/>`, variables);
+
+    inlineExternalCssVariables(clone, source);
+
+    variables['--pele-fg'] = 'blue';
+
+    inlineExternalCssVariables(clone, source);
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('blue');
+
+    delete variables['--pele-fg'];
+    inlineExternalCssVariables(clone, source);
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('');
+  });
+
+  it('keeps the last values once the page SVG is detached by a re-render', () => {
+    const { source, clone } = setup(`<svg xmlns="${SVG_NS}" fill="var(--pele-fg)"/>`, {
+      '--pele-fg': 'green',
+    });
+
+    inlineExternalCssVariables(clone, source);
+    source.remove();
+    inlineExternalCssVariables(clone, source);
+
+    expect(clone.style.getPropertyValue('--pele-fg')).toBe('green');
+  });
+
+  it('leaves SVG without CSS variables unchanged', () => {
+    const { source, clone } = setup(
+      `<svg xmlns="${SVG_NS}" id="m"><style>#m .node { fill: #fff }</style><rect fill="#000"/></svg>`,
+      { '--pele-fg': 'green' },
+    );
+    const before = clone.outerHTML;
+
+    inlineExternalCssVariables(clone, source);
+
+    expect(clone.outerHTML).toBe(before);
   });
 });

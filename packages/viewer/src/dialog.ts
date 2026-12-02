@@ -1,4 +1,4 @@
-import { cloneMermaidSvg, getSvgSource } from './helpers/svg';
+import { cloneMermaidSvg, getSvgSource, inlineExternalCssVariables } from './helpers/svg';
 import { pickPngBackground } from './helpers/color';
 import { downloadFilePng, downloadFileSvg } from './helpers/export';
 import { lockBodyScroll } from './helpers/scroll-lock';
@@ -9,6 +9,10 @@ import type { ViewerError, ViewerUIOptions } from './types';
 export interface DiagramRecord {
   svg: string;
   source?: string;
+  /**
+   * The SVG on the page; its computed CSS variables theme the body-mounted clone.
+   */
+  element?: Element | null;
 }
 
 export const createDialog = (
@@ -126,6 +130,7 @@ export const createDialog = (
     const labels = getLabels(options);
 
     applyPresentation(dialog, options, trigger);
+    inlineExternalCssVariables(content.querySelector('svg'), record.element ?? null);
     dialog.setAttribute('aria-label', labels.dialog);
     output.setAttribute('aria-label', labels.zoomLevel);
 

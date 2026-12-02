@@ -22,6 +22,7 @@ export const enhanceSvg = (
         ? {
             svg: acceptedSvg,
             source: options.source,
+            element: options.svg,
           }
         : null,
     options,

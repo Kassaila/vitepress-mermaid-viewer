@@ -104,3 +104,65 @@ export const getSvgSource = (container: HTMLElement | null): string => {
 
   return svg ? new XMLSerializer().serializeToString(svg) : '';
 };
+
+const CSS_VARIABLE_REFERENCE = /var\(\s*(--[\w-]+)/g;
+const CSS_VARIABLE_DECLARATION = /(?:^|[;{\s])(--[\w-]+)\s*:/g;
+
+/**
+ * Names are collected once per clone: later calls must not mistake inlined values for SVG-owned
+ * declarations.
+ */
+const externalVariables = new WeakMap<Element, string[]>();
+
+const collectExternalVariables = (svg: Element) => {
+  const referenced = new Set<string>();
+  const declared = new Set<string>();
+  const collect = (text: string) => {
+    for (const [, name] of text.matchAll(CSS_VARIABLE_REFERENCE)) referenced.add(name);
+
+    for (const [, name] of text.matchAll(CSS_VARIABLE_DECLARATION)) declared.add(name);
+  };
+
+  for (const element of [svg, ...svg.querySelectorAll('*')]) {
+    for (const attribute of Array.from(element.attributes)) collect(attribute.value);
+
+    if (element.localName === 'style' && element.textContent) collect(element.textContent);
+  }
+
+  return [...referenced].filter((name) => !declared.has(name));
+};
+
+/**
+ * Copy page-provided CSS custom properties into a body-mounted clone.
+ * SVG that themes through `var(--x)` (Pele, custom renderers) inherits those values from its page
+ * container; the dialog clone and its exports would otherwise fall back to the SVG's defaults.
+ * Variables declared inside the SVG itself stay untouched; SVG without `var()` is not changed.
+ */
+export const inlineExternalCssVariables = (clone: Element | null, source: Element | null) => {
+  const view = source?.ownerDocument.defaultView;
+
+  /**
+   * A re-render detaches the page SVG; its computed values are empty, so keep the last ones.
+   */
+  if (!clone || !source?.isConnected || !view || !('style' in clone)) return;
+
+  let names = externalVariables.get(clone);
+
+  if (!names) {
+    names = collectExternalVariables(clone);
+
+    externalVariables.set(clone, names);
+  }
+
+  if (!names.length) return;
+
+  const style = (clone as SVGElement).style;
+  const computed = view.getComputedStyle(source);
+
+  for (const name of names) {
+    const value = computed.getPropertyValue(name).trim();
+
+    if (value) style.setProperty(name, value);
+    else style.removeProperty(name);
+  }
+};
