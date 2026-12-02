@@ -1,3 +1,7 @@
+/**
+ * @vitest-environment node
+ * The Markdown plugin runs in Node during the VitePress build.
+ */
 import { describe, it, expect } from 'vitest';
 import { createMarkdownItStub } from './helpers/setup';
 import { MermaidMarkdown } from '../src/markdown-plugin';

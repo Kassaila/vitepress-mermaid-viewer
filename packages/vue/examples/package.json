@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "mermaid": "11.17.2",
-    "vue": "3.5.40",
+    "mermaid": "catalog:",
+    "vue": "catalog:",
     "vue-mermaid-viewer": "workspace:*"
   },
   "scripts": {
@@ -14,11 +14,11 @@
     "check:ssr": "node ssr.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.1.1",
-    "@vue/server-renderer": "3.5.40",
-    "typescript": "^5.9.3",
-    "unplugin-vue": "^7.1.1",
-    "vite": "8.1.5",
-    "vue-tsc": "^3.2.6"
+    "@types/node": "catalog:",
+    "@vue/server-renderer": "catalog:",
+    "typescript": "catalog:",
+    "unplugin-vue": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:"
   }
 }

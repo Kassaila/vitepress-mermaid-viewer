@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "mermaid": "11.17.2",
+    "mermaid": "catalog:",
     "mermaid-viewer": "workspace:*"
   },
   "scripts": {
@@ -13,8 +13,8 @@
     "check:ssr": "node ssr.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.1.1",
-    "typescript": "^5.9.3",
-    "vite": "8.1.5"
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -6,7 +6,7 @@ const isDev = process.env.NODE_ENV === 'development';
 export default defineConfig({
   entry: { index: 'src/index.ts', mermaid: 'src/setup.ts' },
   format: ['esm'],
-  dts: { vue: true },
+  dts: { tsc: { vue: true } },
   target: 'es2022',
   clean: true,
   treeshake: true,

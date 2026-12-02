@@ -50,17 +50,17 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@tsdown/css": "^0.21.6",
-    "@types/node": "26.1.1",
-    "@vitest/coverage-v8": "^4.1.2",
-    "@vue/test-utils": "^2.4.6",
-    "happy-dom": "^20.8.9",
-    "mermaid": "11.17.2",
-    "tsdown": "^0.21.6",
-    "typescript": "^5.9.3",
-    "unplugin-vue": "^7.1.1",
-    "vitest": "^4.1.2",
-    "vue": "3.5.40",
-    "vue-tsc": "^3.2.6"
+    "@tsdown/css": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "happy-dom": "catalog:",
+    "mermaid": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "unplugin-vue": "catalog:",
+    "vitest": "catalog:",
+    "vue": "catalog:",
+    "vue-tsc": "catalog:"
   }
 }

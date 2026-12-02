@@ -20,6 +20,54 @@ const { values } = parseArgs({
 const consumerNode = process.env.CONSUMER_NODE || process.execPath;
 const base = await mkdtemp(join(tmpdir(), 'mermaid-viewer-consumers-'));
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
+/**
+ * Minimal reader for the default `catalog:` map of pnpm-workspace.yaml: tolerates CRLF, blank
+ * lines, comments and quotes. Only flat `name: version` entries are supported.
+ */
+const readCatalog = async () => {
+  const lines = (await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^catalog:\s*(?:#.*)?$/.test(line));
+  const entries = {};
+
+  if (start === -1) return entries;
+
+  for (const line of lines.slice(start + 1)) {
+    if (!line.trim() || /^\s+#/.test(line)) continue;
+
+    if (!/^\s/.test(line)) break;
+
+    const entry = line.match(/^\s+(['"]?)([^'":\s]+)\1:\s*(['"]?)([^'"#\s]+)\3\s*(?:#.*)?$/);
+
+    assert.ok(entry, `Unsupported pnpm catalog entry: ${line.trim()}`);
+
+    entries[entry[2]] = entry[4];
+  }
+
+  return entries;
+};
+const catalog = await readCatalog();
+/**
+ * Copied manifests leave the workspace, so `catalog:` must become the actual version.
+ */
+const resolveCatalog = (manifest) => {
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ]) {
+    for (const [name, value] of Object.entries(manifest[field] || {})) {
+      if (!value.startsWith('catalog:')) continue;
+
+      assert.ok(value === 'catalog:', `${name}: named catalogs (${value}) are unsupported`);
+      assert.ok(catalog[name], `${name} is missing from the pnpm catalog`);
+
+      manifest[field][name] = catalog[name];
+    }
+  }
+
+  return manifest;
+};
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
 const manifests = {};
 const tarballs = {};
@@ -76,7 +124,7 @@ try {
 
   for (const role of ['viewer', 'vue', 'vitepress']) {
     const directory = join(root, 'packages', role);
-    const manifest = await readJson(join(directory, 'package.json'));
+    const manifest = resolveCatalog(await readJson(join(directory, 'package.json')));
 
     manifests[role] = manifest;
     tarballs[manifest.name] = join(base, 'tarballs', `${manifest.name}-${manifest.version}.tgz`);
@@ -90,7 +138,7 @@ try {
       }),
     );
 
-    assert.doesNotMatch(JSON.stringify(packed.dependencies || {}), /workspace:/);
+    assert.doesNotMatch(JSON.stringify(packed.dependencies || {}), /workspace:|catalog:/);
     assert.match(contents, /package\/README.md/);
     assert.match(contents, /package\/LICENSE/);
     assert.match(contents, /package\/CHANGELOG.md/);
@@ -161,7 +209,7 @@ try {
       recursive: true,
       filter: (path) => !['node_modules', 'dist'].includes(path.split(/[\\/]/).at(-1)),
     });
-    const manifest = await readJson(join(cwd, 'package.json'));
+    const manifest = resolveCatalog(await readJson(join(cwd, 'package.json')));
 
     for (const [name, value] of Object.entries(manifest.dependencies)) {
       if (value.startsWith('workspace:')) manifest.dependencies[name] = overrides[name];

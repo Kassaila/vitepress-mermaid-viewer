@@ -3,6 +3,24 @@ packages:
   - docs
   - packages/*/examples
 
+# Shared development versions. Exact pins are also the default packed-consumer runtime.
+catalog:
+  '@tsdown/css': ^0.23.7
+  '@types/node': ^22.20.7
+  '@vitest/coverage-v8': ^5.1.2
+  '@vue/server-renderer': 3.5.46
+  '@vue/test-utils': ^2.6.0
+  happy-dom: ^21.0.4
+  mermaid: 12.4.0
+  tsdown: ^0.23.7
+  typescript: ^5.9.3
+  unplugin-vue: ^8.0.1
+  vite: 8.4.0
+  vitepress: 2.0.0-alpha.21
+  vitest: ^5.1.2
+  vue: 3.5.46
+  vue-tsc: ^3.3.14
+
 allowBuilds:
   esbuild@0.28.1: true
   unrs-resolver@1.12.2: true

@@ -51,13 +51,13 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@tsdown/css": "^0.21.6",
-    "@types/node": "26.1.1",
-    "@vitest/coverage-v8": "^4.1.2",
-    "happy-dom": "^20.8.9",
-    "mermaid": "11.17.2",
-    "tsdown": "^0.21.6",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.2"
+    "@tsdown/css": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "happy-dom": "catalog:",
+    "mermaid": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

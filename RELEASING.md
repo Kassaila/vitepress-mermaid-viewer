@@ -20,16 +20,17 @@ terminals.
 | ------------------ | ----------------------------- | ------------------------------------------------------ |
 | Repository tooling | Node 24+, pnpm 12.9.1         | Frozen workspace install, build, lint, types and tests |
 | Library consumers  | Node 22.12+                   | Real tarballs on Node 22.12.0 and Node 24              |
-| Mermaid            | `^11.16.1 \|\| ^12`           | 11.16.1, 12.0.0 and 12.2.0                             |
-| Vue                | `^3.5.0`                      | 3.5.40 and 3.5.44                                      |
-| VitePress          | `^1.6.4 \|\| ^2.0.0-alpha.17` | 1.6.4 and 2.0.0-alpha.17                               |
+| Mermaid            | `^11.16.1 \|\| ^12`           | 11.16.1, 12.0.0, 12.2.0 and 12.4.0                     |
+| Vue                | `^3.5.0`                      | 3.5.40, 3.5.44 and 3.5.46                              |
+| VitePress          | `^1.6.4 \|\| ^2.0.0-alpha.17` | 1.6.4, 2.0.0-alpha.17 and 2.0.0-alpha.21               |
 
 The CI matrix runs both Node versions against Mermaid 11.16.1 and 12.0.0 with Vue 3.5.40/VitePress
-1.6.4, plus Mermaid 12.2.0 with Vue 3.5.44/VitePress 2.0.0-alpha.17. Workspace development uses
-Mermaid 11.17.2; supported ranges and exact test/development versions are separate choices. Keep the
-Mermaid peer range identical in all three public packages. Mermaid remains an optional peer of the
-DOM package: SVG-only enhancement works without installing Mermaid or Vue. Source rendering requires
-Mermaid.
+1.6.4, Mermaid 12.2.0 with Vue 3.5.44/VitePress 2.0.0-alpha.17, and the current Mermaid 12.4.0 with
+Vue 3.5.46/VitePress 2.0.0-alpha.21. Workspace development versions come from the pnpm `catalog:` in
+`pnpm-workspace.yaml` (currently Mermaid 12.4.0); supported ranges and exact test/development
+versions are separate choices. Keep the Mermaid peer range identical in all three public packages.
+Mermaid remains an optional peer of the DOM package: SVG-only enhancement works without installing
+Mermaid or Vue. Source rendering requires Mermaid.
 
 Core and Vue ship ESM. Their default export conditions also allow modern Node's synchronous
 `require(esm)` resolution. VitePress retains its ESM/CJS configuration entries and `./Mermaid`
@@ -119,6 +120,7 @@ pnpm check:packed --offline --keep
 pnpm check:packed --mermaid 11.16.1 --vue 3.5.40 --vitepress 1.6.4
 pnpm check:packed --mermaid 12.0.0 --vue 3.5.40 --vitepress 1.6.4
 pnpm check:packed --mermaid 12.2.0 --vue 3.5.44 --vitepress 2.0.0-alpha.17
+pnpm check:packed --mermaid 12.4.0 --vue 3.5.46 --vitepress 2.0.0-alpha.21
 ```
 
 `--offline` requires a populated pnpm store. `--keep` retains consumer directories for inspection;
